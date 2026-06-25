@@ -9,16 +9,9 @@ import { EmployeeRoutes } from "./EmployeeRoutes";
 
 const isLoading = false
 
-const session = {
-    user: {
-        role: ''
-    }
-}
-
 export function Routes() {
-    const context = useAuth()
+    const { session } = useAuth()
 
-    console.log(context)
 
     function Route() {
         switch(session?.user.role) {
