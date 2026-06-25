@@ -1,30 +1,60 @@
-import { useState } from "react";
+import { useActionState } from "react";
 import { Input } from "../components/Input";
 import { Button } from "../components/Button";
+import { z, ZodError } from "zod";
+import { AxiosError } from "axios";
+import { api } from "../services/api";
+
+const signInSchema = z.object({
+    email: z.string().email({ message: "E-mail inválido" }),
+    password: z.string().trim().min(1, { message: "A senha deve ter pelo menos 6 dígitos" }),
+})
 
 export function SignIn() {
-    const [email, setEmail] = useState('')
-    const [password, setPassword] = useState('')
-    const [isLoading, setIsLoading] = useState(false)
+    const [state, formAction, isLoading] = useActionState(signIn, null)
 
-    function onSubmit(e: React.FormEvent){
+    async function signIn(_: any, formData: FormData){
+       try { const data = signInSchema.parse({
+            email: formData.get('email'),
+            password: formData.get('password'),
+        })
 
-        e.preventDefault();
-        console.log(email, password);    }
+        const response = await api.post('/sessions', data)
+
+        console.log(response.data)
+
+        } catch (error) {
+            console.log(error)
+
+            if(error instanceof ZodError) {
+                return { message: error.issues[0].message }
+            }
+
+            if(error instanceof AxiosError) {
+                return { message: error.response?.data.message }
+            }
+
+            return { message: 'Erro ao fazer login' }
+        }
+    }
 
     return (
-        <form onSubmit={onSubmit} className="w-full flex flex-col gap-4">
+        <form action={formAction} className="w-full flex flex-col gap-4">
           <Input 
           required 
           legend="E-mail" 
           placeholder="Digite seu e-mail" type="email" 
-          onChange={(e) => setEmail(e.target.value)}/>
+          name="email" />
 
           <Input 
           required 
           legend="Senha" 
           placeholder="Digite sua senha" type="password" 
-          onChange={(e) => setPassword(e.target.value)}/>
+          name="password" />
+
+          <p className="text-sm text-red-600 text-center my-4 font-medium">
+            {state?.message}
+          </p>
 
           <Button type="submit" isLoading={isLoading}>Entrar</Button>
 
