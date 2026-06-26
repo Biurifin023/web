@@ -1,6 +1,9 @@
 import { useState } from "react"
 import { useNavigate } from "react-router"
 import { useParams } from "react-router"
+import { z, ZodError } from "zod"
+import { api } from "../services/api"
+import { AxiosError } from "axios"
 
 import fileSvg from '../assets/file.svg'
 import { CATEGORIES, CATEGORIES_KEYS} from "../utils/categories"
@@ -9,6 +12,13 @@ import { Upload } from "../components/Upload"
 import { Input } from "../components/Input"
 import { Select } from "../components/Select"
 import { Button } from "../components/Button"
+
+const refundSchema = z.object({
+      name: z.string().min(3, { message: "Nome é obrigatório" }),
+      category: z.string().min(1, { message: "Categoria é obrigatória" }),
+      amount: z.coerce.number({ message: "Valor é obrigatório" }).positive({ message: "Valor deve ser maior que 0" }),
+
+})
 
 export function Refund() {
     const [name, setName] = useState('')
@@ -20,13 +30,50 @@ export function Refund() {
     const navigate = useNavigate()
     const params = useParams<{id: string}>()
 
-    function onSubmit(e: React.FormEvent) {
+    async function onSubmit(e: React.FormEvent) {
       e.preventDefault()
       if(params.id) {
             return navigate(-1)
       }
 
-      console.log(name, amount, category, filename);navigate('/confirm', { state: {fromSubmit: true}})
+      try {
+            setIsLoading(true)
+
+            if(!filename) {
+                  return alert('Arquivo é obrigatório')
+            }
+            
+            const fileUploadForm = new FormData()
+            fileUploadForm.append('file', filename)
+            
+            const response = await api.post('/uploads', fileUploadForm)
+
+            const data = refundSchema.parse({ name, 
+            amount: Number(amount.replace(',','.')), 
+            category })
+
+            await api.post('/refunds', {...data, filename: response.data.filename,
+              
+            })
+
+           navigate('/confirm', { state: {fromSubmit: true}})
+
+      } catch (error) {
+            console.log(error)
+
+            if(error instanceof ZodError) {
+                  return alert(error.issues[0].message)
+            }
+
+            if(error instanceof AxiosError) {
+                  return alert(error.response?.data.message)
+            }
+
+
+            alert('Erro ao enviar solicitação')
+      } finally {
+            setIsLoading(false)
+      }
     }
 
     return(
