@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useNavigate } from "react-router"
 import { useParams } from "react-router"
 import { z, ZodError } from "zod"
@@ -26,6 +26,7 @@ export function Refund() {
     const [category, setCategory] = useState('')
     const [isLoading, setIsLoading] = useState(false)
     const [filename, setFilename] = useState<File | null>(null)
+    const [fileUrl, setFileUrl] = useState<string | null>(null)
 
     const navigate = useNavigate()
     const params = useParams<{id: string}>()
@@ -76,6 +77,32 @@ export function Refund() {
       }
     }
 
+    async function fetchRefund(id: string) {
+        try {
+            const response = await api.get<RefundAPIResponse>(`/refunds/${id}`)
+
+            setName(response.data.name)
+            setAmount(response.data.amount.toString())
+            setCategory(response.data.category)
+            setFileUrl(`http://localhost:3333/uploads/${response.data.filename}`)
+
+        } catch (error) {
+            console.error(error)
+
+            if(error instanceof AxiosError) {
+                  return alert(error.response?.data.message)
+            }
+
+            alert('Erro ao buscar solicitação')
+      }       
+        }
+      
+      useEffect(() => {
+        if(params.id) {
+            fetchRefund(params.id)
+        }
+      }, [params.id])
+
     return(
     <form onSubmit={onSubmit} className="bg-gray-500 w-full rounded-xl flex flex-col p-10 gap-6 lg:min-w-[512px]">
           <header>
@@ -111,7 +138,7 @@ export function Refund() {
           </div>
 
           {
-            params.id ? (
+            (params.id && fileUrl) ? (
                   <a href="#" target="blank" className="flex items-center justify-center my-6 gap-2 text-sm font-semibold text-green-100 hover:underline">
                         <img src={fileSvg} alt="Comprovante" className="w-6 h-6" />
                         Abrir comprovante
